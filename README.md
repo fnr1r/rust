@@ -1,3 +1,9 @@
+# this is objectively better rust
+
+just mount --bind the std library over your current one and you'll have access
+to features that SHOULD HAVE BEEN STABLE SINCE 2018
+
+
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rust-lang/www.rust-lang.org/master/static/images/rust-social-wide-dark.svg">
