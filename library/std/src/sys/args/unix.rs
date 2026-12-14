@@ -86,7 +86,7 @@ pub fn args() -> Args {
     target_os = "rtems",
     target_os = "nuttx",
 ))]
-mod imp {
+pub mod imp {
     use crate::ffi::c_char;
     use crate::ptr;
     use crate::sync::atomic::{Atomic, AtomicIsize, AtomicPtr, Ordering};
@@ -134,6 +134,15 @@ mod imp {
         init_wrapper
     };
 
+    pub fn argc() -> isize {
+        ARGC.load(Ordering::Relaxed)
+    }
+
+    pub fn argv() -> *const *const c_char {
+        // Cast from `*mut *const u8` to `*const *const c_char`
+        ARGV.load(Ordering::Relaxed).cast()
+    }
+
     pub fn argc_argv() -> (isize, *const *const c_char) {
         // Load ARGC and ARGV, which hold the unmodified system-provided
         // argc/argv, so we can read the pointed-to memory without atomics or
@@ -142,11 +151,10 @@ mod imp {
         // If either ARGC or ARGV is still zero or null, then either there
         // really are no arguments, or someone is asking for `args()` before
         // initialization has completed, and we return an empty list.
-        let argv = ARGV.load(Ordering::Relaxed);
-        let argc = if argv.is_null() { 0 } else { ARGC.load(Ordering::Relaxed) };
+        let argv = argv();
+        let argc = if argv.is_null() { 0 } else { argc() };
 
-        // Cast from `*mut *const u8` to `*const *const c_char`
-        (argc, argv.cast())
+        (argc, argv)
     }
 }
 
@@ -164,7 +172,7 @@ mod imp {
 // rejections; if this is found to be the case, the previous implementation
 // of this used `[[NSProcessInfo processInfo] arguments]`.
 #[cfg(target_vendor = "apple")]
-mod imp {
+pub mod imp {
     use crate::ffi::c_char;
 
     pub unsafe fn init(_argc: isize, _argv: *const *const u8) {
@@ -172,7 +180,7 @@ mod imp {
         // done the work for us.
     }
 
-    pub fn argc_argv() -> (isize, *const *const c_char) {
+    pub fn argc() -> isize {
         // SAFETY: The returned pointer points to a static initialized early
         // in the program lifetime by `libdyld.dylib`, and as such is always
         // valid.
@@ -182,11 +190,16 @@ mod imp {
         // doesn't exist a lock that we can take. Instead, it is generally
         // expected that it's only modified in `main` / before other code
         // runs, so reading this here should be fine.
-        let argc = unsafe { libc::_NSGetArgc().read() };
-        // SAFETY: Same as above.
-        let argv = unsafe { libc::_NSGetArgv().read() };
+        (unsafe { libc::_NSGetArgc().read() }) as isize
+    }
 
+    pub fn argv() -> *const *const c_char {
         // Cast from `*mut *mut c_char` to `*const *const c_char`
-        (argc as isize, argv.cast())
+        // SAFETY: Same as above.
+        unsafe { libc::_NSGetArgv().read() }.cast()
+    }
+
+    pub fn argc_argv() -> (isize, *const *const c_char) {
+        (argc(), argv())
     }
 }

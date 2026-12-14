@@ -88,6 +88,7 @@ mod platform {
     pub use crate::os::vxworks::*;
 }
 
+pub mod env;
 pub mod ffi;
 pub mod fs;
 pub mod io;
